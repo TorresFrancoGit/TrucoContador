@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { getPhaseInfo, type MaxPoints, type TeamId } from '../types';
+import { getPhaseInfo, type MaxPoints, type ScoreDelta, type TeamId } from '../types';
 import { MatchSquare } from './MatchSquare';
 
 interface TeamColumnProps {
@@ -9,7 +9,7 @@ interface TeamColumnProps {
   wins: number;
   maxPoints: MaxPoints;
   showHint: boolean;
-  onAdjust: (team: TeamId, delta: 1 | -1) => void;
+  onAdjust: (team: TeamId, delta: ScoreDelta) => void;
   onRenameClick: (team: TeamId) => void;
 }
 
@@ -17,7 +17,7 @@ interface TouchFeedback {
   id: number;
   x: number;
   y: number;
-  delta: 1 | -1;
+  delta: ScoreDelta;
 }
 
 interface PointerTracker {
@@ -67,10 +67,7 @@ export const TeamColumn = memo(function TeamColumn({
     };
   }, []);
 
-  const spawnFeedback = useCallback((clientX: number, clientY: number, delta: 1 | -1) => {
-    const rect = zoneRef.current?.getBoundingClientRect();
-    const x = rect ? clientX - rect.left : 60;
-    const y = rect ? clientY - rect.top : 100;
+  const spawnFeedback = useCallback((x: number, y: number, delta: ScoreDelta) => {
     const id = ++feedbackIdRef.current;
 
     setFeedbacks((prev) => [...prev.slice(-3), { id, x, y, delta }]);
@@ -84,8 +81,23 @@ export const TeamColumn = memo(function TeamColumn({
     (delta: 1 | -1, clientX: number, clientY: number) => {
       if (delta === 1 && score >= maxPoints) return;
       if (delta === -1 && score <= 0) return;
+      const rect = zoneRef.current?.getBoundingClientRect();
+      const x = rect ? clientX - rect.left : 60;
+      const y = rect ? clientY - rect.top : 100;
       onAdjust(team, delta);
-      spawnFeedback(clientX, clientY, delta);
+      spawnFeedback(x, y, delta);
+    },
+    [maxPoints, onAdjust, score, spawnFeedback, team],
+  );
+
+  const triggerQuickAdd = useCallback(
+    (delta: 2 | 3) => {
+      if (score >= maxPoints) return;
+      const rect = zoneRef.current?.getBoundingClientRect();
+      const x = rect ? rect.width / 2 : 70;
+      const y = rect ? rect.height * 0.78 : 160;
+      onAdjust(team, delta);
+      spawnFeedback(x, y, delta);
     },
     [maxPoints, onAdjust, score, spawnFeedback, team],
   );
@@ -267,7 +279,7 @@ export const TeamColumn = memo(function TeamColumn({
           </div>
         ) : null}
 
-        {/* Tactile ripple & floating +1 / -1 feedback */}
+        {/* Tactile ripple & floating +1 / +2 / +3 / -1 feedback */}
         {feedbacks.map((fb) => (
           <div
             key={fb.id}
@@ -281,37 +293,60 @@ export const TeamColumn = memo(function TeamColumn({
             <span
               className={`touch-feedback ${fb.delta > 0 ? 'touch-feedback--plus' : 'touch-feedback--minus'}`}
             >
-              {fb.delta > 0 ? '+1' : '−1'}
+              {fb.delta > 0 ? `+${fb.delta}` : '−1'}
             </span>
           </div>
         ))}
       </div>
 
-      {/* Static bottom controls: fixed - and + buttons always accessible */}
+      {/* Static bottom controls: discreet +2/+3 strip + fixed - and + buttons */}
       <div className="static-controls" role="group" aria-label={`Controles de ${name}`}>
-        <button
-          type="button"
-          className="ctrl-btn ctrl-btn--minus"
-          disabled={score <= 0}
-          onClick={() => onAdjust(team, -1)}
-          aria-label={`Restar 1 punto a ${name}`}
-        >
-          <span className="ctrl-btn__glyph" aria-hidden="true">
-            −
-          </span>
-        </button>
+        <div className="quick-add-row">
+          <button
+            type="button"
+            className="quick-btn"
+            disabled={score >= maxPoints}
+            onClick={() => triggerQuickAdd(2)}
+            aria-label={`Sumar 2 puntos a ${name}`}
+          >
+            +2
+          </button>
+          <button
+            type="button"
+            className="quick-btn"
+            disabled={score >= maxPoints}
+            onClick={() => triggerQuickAdd(3)}
+            aria-label={`Sumar 3 puntos a ${name}`}
+          >
+            +3
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="ctrl-btn ctrl-btn--plus"
-          disabled={score >= maxPoints}
-          onClick={() => onAdjust(team, 1)}
-          aria-label={`Sumar 1 punto a ${name}`}
-        >
-          <span className="ctrl-btn__glyph" aria-hidden="true">
-            +
-          </span>
-        </button>
+        <div className="main-ctrl-row">
+          <button
+            type="button"
+            className="ctrl-btn ctrl-btn--minus"
+            disabled={score <= 0}
+            onClick={() => onAdjust(team, -1)}
+            aria-label={`Restar 1 punto a ${name}`}
+          >
+            <span className="ctrl-btn__glyph" aria-hidden="true">
+              −
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="ctrl-btn ctrl-btn--plus"
+            disabled={score >= maxPoints}
+            onClick={() => onAdjust(team, 1)}
+            aria-label={`Sumar 1 punto a ${name}`}
+          >
+            <span className="ctrl-btn__glyph" aria-hidden="true">
+              +
+            </span>
+          </button>
+        </div>
       </div>
     </section>
   );

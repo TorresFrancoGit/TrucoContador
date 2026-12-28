@@ -1,12 +1,22 @@
 export type TeamId = 'nosotros' | 'ellos';
 export type MaxPoints = 15 | 30;
 export type TableTheme = 'verde' | 'azul' | 'madera';
+export type ScoreDelta = -1 | 1 | 2 | 3;
 
 export interface HistoryEntry {
   team: TeamId;
-  delta: 1 | -1;
+  delta: ScoreDelta;
   prevScore: number;
   nextScore: number;
+}
+
+export interface MatchRecord {
+  id: string;
+  playedAt: string;
+  names: Record<TeamId, string>;
+  scores: Record<TeamId, number>;
+  winner: TeamId;
+  maxPoints: MaxPoints;
 }
 
 export interface PersistedState {
@@ -19,7 +29,9 @@ export interface PersistedState {
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   wakeLockEnabled: boolean;
+  picaPicaEnabled: boolean;
   hasInteracted: boolean;
+  matchHistory: MatchRecord[];
 }
 
 export interface PhaseInfo {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  HistoryModal,
   ModeChangeModal,
   RenameModal,
   ResetModal,
@@ -22,11 +23,13 @@ export function App() {
     setMaxPoints,
     startRematch,
     resetAll,
+    clearMatchHistory,
     renameTeam,
     setTheme,
     toggleSound,
     toggleHaptics,
     toggleWakeLock,
+    togglePicaPica,
   } = useGameState();
 
   const { canInstall, isInstalled, isIos, promptInstall } = usePwaInstall();
@@ -34,6 +37,7 @@ export function App() {
 
   const [showReset, setShowReset] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [showModeConfirm, setShowModeConfirm] = useState(false);
   const [renamingTeam, setRenamingTeam] = useState<TeamId | null>(null);
 
@@ -43,8 +47,17 @@ export function App() {
     state.wins.nosotros > 0 ||
     state.wins.ellos > 0;
   const hasOpenModal = Boolean(
-    pendingWinner || showReset || showSettings || showModeConfirm || renamingTeam,
+    pendingWinner || showReset || showSettings || showHistory || showModeConfirm || renamingTeam,
   );
+
+  // Active Pica-Pica range (6 players): 30-pt mode, enabled, both teams between 5 and 25 inclusive
+  const isPicaPicaActive =
+    state.maxPoints === 30 &&
+    state.picaPicaEnabled &&
+    state.scores.nosotros >= 5 &&
+    state.scores.nosotros <= 25 &&
+    state.scores.ellos >= 5 &&
+    state.scores.ellos <= 25;
 
   // Desktop Ctrl+Z shortcut for quick undo
   useEffect(() => {
@@ -80,6 +93,25 @@ export function App() {
     void promptInstall();
   }, [promptInstall]);
 
+  const lastEntry = history.length > 0 ? history[history.length - 1] : null;
+  const canUndoWinningMove = Boolean(
+    pendingWinner &&
+      lastEntry &&
+      lastEntry.team === pendingWinner &&
+      lastEntry.nextScore >= state.maxPoints,
+  );
+  const winningUndoPoints =
+    canUndoWinningMove && lastEntry ? Math.max(1, lastEntry.nextScore - lastEntry.prevScore) : 1;
+
+  const handleUndoWinningMove = useCallback(() => {
+    if (!pendingWinner) return;
+    if (canUndoWinningMove) {
+      undo();
+    } else {
+      adjustScore(pendingWinner, -1);
+    }
+  }, [adjustScore, canUndoWinningMove, pendingWinner, undo]);
+
   return (
     <div className="app-viewport" data-theme={state.theme}>
       {/* Shared SVG gradient definitions for all matchsticks (never display:none) */}
@@ -108,17 +140,31 @@ export function App() {
           maxPoints={state.maxPoints}
           canUndo={history.length > 0}
           canReset={canReset}
+          historyCount={state.matchHistory.length}
           soundEnabled={state.soundEnabled}
           canInstall={canInstall}
           onChangeMaxPoints={handleChangeMaxPoints}
           onUndo={undo}
           onToggleSound={toggleSound}
+          onOpenHistory={() => setShowHistory(true)}
           onOpenReset={handleOpenReset}
           onOpenSettings={() => setShowSettings(true)}
           onInstall={handleInstall}
         />
 
         <main className="board-arena">
+          {isPicaPicaActive ? (
+            <div className="pica-pica-badge" role="status" aria-live="polite">
+              <span className="pica-pica-badge__star" aria-hidden="true">
+                ✦
+              </span>
+              <span>PICA-PICA</span>
+              <span className="pica-pica-badge__star" aria-hidden="true">
+                ✦
+              </span>
+            </div>
+          ) : null}
+
           <TeamColumn
             team="nosotros"
             name={state.names.nosotros}
@@ -161,8 +207,10 @@ export function App() {
           scores={state.scores}
           wins={state.wins}
           maxPoints={state.maxPoints}
+          theme={state.theme}
+          undoPoints={winningUndoPoints}
           onRematch={() => startRematch(pendingWinner)}
-          onUndoWinningPoint={() => adjustScore(pendingWinner, -1)}
+          onUndoWinningMove={handleUndoWinningMove}
         />
       ) : null}
 
@@ -201,12 +249,24 @@ export function App() {
         />
       ) : null}
 
+      {showHistory ? (
+        <HistoryModal
+          matchHistory={state.matchHistory}
+          currentNames={state.names}
+          onClearHistory={clearMatchHistory}
+          onClose={() => setShowHistory(false)}
+        />
+      ) : null}
+
       {showSettings ? (
         <SettingsModal
           theme={state.theme}
+          maxPoints={state.maxPoints}
           soundEnabled={state.soundEnabled}
           hapticsEnabled={state.hapticsEnabled}
           wakeLockEnabled={state.wakeLockEnabled}
+          picaPicaEnabled={state.picaPicaEnabled}
+          historyCount={state.matchHistory.length}
           wakeLockSupported={wakeLock.isSupported}
           wakeLockActive={wakeLock.active}
           canInstall={canInstall}
@@ -216,6 +276,8 @@ export function App() {
           onToggleSound={toggleSound}
           onToggleHaptics={toggleHaptics}
           onToggleWakeLock={toggleWakeLock}
+          onTogglePicaPica={togglePicaPica}
+          onOpenHistory={() => setShowHistory(true)}
           onInstall={handleInstall}
           onClose={() => setShowSettings(false)}
         />

@@ -32,6 +32,9 @@
   --buenas-text: #86f4b4;
   --buenas-border: rgba(114, 240, 168, 0.4);
 
+  --team-header-h: 74px;
+  --dock-h: 106px;
+
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -95,8 +98,7 @@ input {
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 50% 25%, #2b180b 0%, #120a05 70%);
+  background: radial-gradient(circle at 50% 25%, #2b180b 0%, #120a05 70%);
 }
 
 .table-shell {
@@ -106,8 +108,12 @@ input {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 56%, var(--felt-edge) 100%);
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    var(--felt-center) 0%,
+    var(--felt-mid) 56%,
+    var(--felt-edge) 100%
+  );
 }
 
 /* Subtle felt grain overlay */
@@ -149,8 +155,8 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: calc(10px + var(--safe-top)) 12px 10px;
+  gap: 6px;
+  padding: calc(9px + var(--safe-top)) 10px 9px;
   background:
     repeating-linear-gradient(
       90deg,
@@ -167,7 +173,7 @@ input {
 .top-bar__brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -179,8 +185,8 @@ input {
 .brand-title {
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 700;
-  font-size: 1.02rem;
-  letter-spacing: 0.11em;
+  font-size: 0.98rem;
+  letter-spacing: 0.1em;
   color: var(--gold-bright);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
@@ -188,22 +194,23 @@ input {
 .mode-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
   background: rgba(12, 7, 3, 0.65);
   border: 1px solid var(--gold-soft);
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
+  flex-shrink: 0;
 }
 
 .mode-pill__btn {
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  min-width: 34px;
-  height: 28px;
-  padding: 0 10px;
+  min-width: 32px;
+  height: 27px;
+  padding: 0 9px;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
@@ -218,16 +225,18 @@ input {
 .top-bar__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  position: relative;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px solid rgba(226, 184, 102, 0.22);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.24));
   color: var(--ink-cream);
@@ -254,6 +263,34 @@ input {
   color: var(--gold-bright);
 }
 
+.icon-btn__dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 6px rgba(242, 203, 121, 0.85);
+}
+
+@media (max-width: 390px) {
+  .brand-title {
+    font-size: 0.84rem;
+    letter-spacing: 0.06em;
+  }
+
+  .mode-pill__btn {
+    min-width: 28px;
+    padding: 0 7px;
+  }
+
+  .icon-btn {
+    width: 31px;
+    height: 31px;
+  }
+}
+
 /* ==========================================================================
    Main Split Arena (NOSOTROS | ELLOS)
    ========================================================================== */
@@ -265,6 +302,48 @@ input {
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr 2px 1fr;
+}
+
+/* Subtle floating Pica-Pica indicator (0px layout cost, zero scroll) */
+.pica-pica-badge {
+  position: absolute;
+  top: calc(var(--team-header-h) - 11px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4b2d14 0%, #241307 100%);
+  border: 1px solid var(--gold-bright);
+  color: var(--gold-bright);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.65),
+    0 0 12px rgba(242, 203, 121, 0.28);
+  animation: picaEnter 220ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.pica-pica-badge__star {
+  font-size: 0.56rem;
+  opacity: 0.85;
+}
+
+@keyframes picaEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
 }
 
 .center-divider {
@@ -283,8 +362,9 @@ input {
 /* Center badge straddling the Malas / Buenas horizontal line */
 .mid-phase-emblem {
   position: absolute;
-  /* Positioned at vertical center of tactile zone (between 76px header and bottom dock) */
-  top: calc(76px + (100% - 76px - 78px - var(--safe-bottom)) / 2);
+  top: calc(
+    var(--team-header-h) + (100% - var(--team-header-h) - var(--dock-h) - var(--safe-bottom)) / 2
+  );
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -373,14 +453,14 @@ input {
 }
 
 .team-header {
-  height: 76px;
+  height: var(--team-header-h);
   flex-shrink: 0;
-  padding: 8px 10px 6px;
+  padding: 6px 10px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   background: linear-gradient(180deg, rgba(14, 8, 4, 0.56) 0%, rgba(14, 8, 4, 0.24) 100%);
   border-bottom: 1px solid rgba(226, 184, 102, 0.26);
 }
@@ -410,7 +490,7 @@ input {
 
 .team-name-text {
   display: block;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -442,7 +522,7 @@ input {
 
 .team-score-num {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 1.7rem;
+  font-size: 1.66rem;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -460,7 +540,7 @@ input {
 }
 
 .phase-badge {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -550,14 +630,14 @@ input {
 
 .match-square--compact {
   height: calc((100% - 14px) / 3);
-  max-height: 84px;
+  max-height: 82px;
   width: auto;
   max-width: 100%;
 }
 
 .match-square--large {
   height: calc((100% - 24px) / 3);
-  max-height: 132px;
+  max-height: 128px;
   width: auto;
   max-width: 100%;
 }
@@ -645,7 +725,7 @@ input {
   }
 }
 
-/* Floating +1 / -1 touch feedback + ripple ring */
+/* Floating +1 / +2 / +3 / -1 touch feedback + ripple ring */
 .touch-fx-anchor {
   position: absolute;
   pointer-events: none;
@@ -721,16 +801,17 @@ input {
 }
 
 /* ==========================================================================
-   Static Bottom Control Dock (- / +)
+   Static Bottom Control Dock (+2 / +3 strip + fixed - / + buttons)
    ========================================================================== */
 
 .static-controls {
-  height: calc(78px + var(--safe-bottom));
+  height: calc(var(--dock-h) + var(--safe-bottom));
   flex-shrink: 0;
-  display: grid;
-  grid-template-columns: 0.88fr 1.12fr;
-  gap: 8px;
-  padding: 10px 10px calc(12px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px calc(10px + var(--safe-bottom));
   background:
     repeating-linear-gradient(
       90deg,
@@ -744,8 +825,45 @@ input {
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.36);
 }
 
+.quick-add-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quick-btn {
+  height: 27px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 184, 102, 0.34);
+  background: linear-gradient(180deg, rgba(242, 203, 121, 0.14) 0%, rgba(18, 10, 4, 0.56) 100%);
+  color: var(--gold-bright);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background 0.12s ease, opacity 0.15s ease;
+}
+
+.quick-btn:active:not(:disabled) {
+  transform: scale(0.95);
+  background: rgba(242, 203, 121, 0.28);
+}
+
+.quick-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.main-ctrl-row {
+  display: grid;
+  grid-template-columns: 0.88fr 1.12fr;
+  gap: 8px;
+}
+
 .ctrl-btn {
-  height: 54px;
+  height: 52px;
   border-radius: 14px;
   display: flex;
   align-items: center;
@@ -765,7 +883,7 @@ input {
 }
 
 .ctrl-btn__glyph {
-  font-size: 1.75rem;
+  font-size: 1.72rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -805,7 +923,7 @@ input {
 }
 
 /* ==========================================================================
-   Modals (Winner, Reset, Rename, Settings)
+   Modals (Winner, Reset, Rename, History, Settings)
    ========================================================================== */
 
 .modal-backdrop {
@@ -833,7 +951,7 @@ input {
 
 .modal-card {
   width: 100%;
-  max-width: 360px;
+  max-width: 372px;
   padding: 22px 20px;
   border-radius: 20px;
   background: linear-gradient(180deg, #351f10 0%, #1e1108 100%);
@@ -856,6 +974,11 @@ input {
   overflow-y: auto;
 }
 
+.modal-card--history {
+  max-height: 86dvh;
+  overflow: hidden;
+}
+
 @keyframes popModal {
   from {
     opacity: 0;
@@ -871,11 +994,13 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .close-x {
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid var(--gold-soft);
   background: rgba(255, 255, 255, 0.06);
@@ -894,7 +1019,7 @@ input {
 .modal-title {
   margin: 0;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 1.32rem;
+  font-size: 1.28rem;
   color: var(--ink-cream);
 }
 
@@ -965,18 +1090,24 @@ input {
 }
 
 .btn-primary,
+.btn-share,
 .btn-secondary,
 .btn-danger {
-  height: 46px;
+  height: 45px;
   border-radius: 12px;
-  font-size: 0.92rem;
+  font-size: 0.91rem;
   font-weight: 700;
   cursor: pointer;
   padding: 0 16px;
-  transition: transform 0.08s ease, filter 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.08s ease, filter 0.12s ease, opacity 0.15s ease;
 }
 
 .btn-primary:active,
+.btn-share:active:not(:disabled),
 .btn-secondary:active,
 .btn-danger:active {
   transform: scale(0.98);
@@ -986,6 +1117,24 @@ input {
   border: 1.5px solid #fae0a0;
   background: linear-gradient(180deg, #f3cd7a 0%, #c48b35 100%);
   color: #1f1005;
+}
+
+.btn-share {
+  border: 1px solid rgba(114, 240, 168, 0.45);
+  background: linear-gradient(180deg, rgba(39, 146, 89, 0.5) 0%, rgba(19, 84, 50, 0.65) 100%);
+  color: #d8ffea;
+}
+
+.btn-share:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.share-feedback-note {
+  margin: -2px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #9bf7c2;
 }
 
 .btn-secondary {
@@ -1017,7 +1166,186 @@ input {
   box-shadow: 0 0 0 3px rgba(242, 203, 121, 0.2);
 }
 
-/* Settings items */
+/* ==========================================================================
+   History Modal
+   ========================================================================== */
+
+.history-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-box {
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(226, 184, 102, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-box__val {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-cream);
+}
+
+.stat-box__val--gold {
+  color: var(--gold-bright);
+}
+
+.stat-box__lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-empty {
+  padding: 24px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px dashed rgba(226, 184, 102, 0.24);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-empty p {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-cream);
+}
+
+.history-empty small {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.history-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(226, 184, 102, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-item__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.history-item__mode {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(242, 203, 121, 0.14);
+  border: 1px solid rgba(242, 203, 121, 0.3);
+  color: var(--gold-bright);
+  font-weight: 700;
+  font-size: 0.68rem;
+}
+
+.history-item__scoreline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-team {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-team--right {
+  text-align: right;
+}
+
+.history-team.is-winner {
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
+.history-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(12, 7, 3, 0.6);
+  border: 1px solid rgba(226, 184, 102, 0.22);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.history-score strong {
+  color: var(--ink-cream);
+}
+
+.history-score strong.is-winner {
+  color: var(--gold-bright);
+}
+
+.history-score__dash {
+  opacity: 0.45;
+}
+
+.history-confirm-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(196, 46, 34, 0.14);
+  border: 1px solid rgba(255, 118, 102, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-confirm-text {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  color: #ffd3cd;
+}
+
+/* ==========================================================================
+   Settings items
+   ========================================================================== */
+
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -1074,13 +1402,25 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 12px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid rgba(226, 184, 102, 0.18);
   background: rgba(0, 0, 0, 0.24);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   cursor: pointer;
   text-align: left;
+}
+
+.toggle-row__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggle-row__sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
 }
 
 .inline-ok {
@@ -1089,9 +1429,10 @@ input {
 }
 
 .switch-pill {
+  flex-shrink: 0;
   min-width: 44px;
   text-align: center;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 800;
   padding: 4px 10px;
   border-radius: 999px;
@@ -1138,26 +1479,39 @@ input {
   line-height: 1.4;
 }
 
+/* ==========================================================================
+   Compact Viewport Adaptation (Small Phones <= 640px height)
+   ========================================================================== */
+
 @media (max-height: 640px) {
+  :root {
+    --team-header-h: 62px;
+    --dock-h: 92px;
+  }
+
   .team-header {
-    height: 64px;
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
 
   .team-score-num {
-    font-size: 1.45rem;
-  }
-
-  .mid-phase-emblem {
-    top: calc(64px + (100% - 64px - 68px - var(--safe-bottom)) / 2);
+    font-size: 1.42rem;
   }
 
   .static-controls {
-    height: calc(68px + var(--safe-bottom));
-    padding: 7px 8px calc(9px + var(--safe-bottom));
+    gap: 5px;
+    padding: 6px 8px calc(8px + var(--safe-bottom));
+  }
+
+  .quick-btn {
+    height: 23px;
+    font-size: 0.72rem;
   }
 
   .ctrl-btn {
-    height: 48px;
+    height: 44px;
+  }
+
+  .ctrl-btn__glyph {
+    font-size: 1.5rem;
   }
 }

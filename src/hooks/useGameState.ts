@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { HistoryEntry, MaxPoints, PersistedState, TableTheme, TeamId } from '../types';
+import type {
+  HistoryEntry,
+  MatchRecord,
+  MaxPoints,
+  PersistedState,
+  ScoreDelta,
+  TableTheme,
+  TeamId,
+} from '../types';
 import {
   playAddSound,
   playBuenasMilestoneSound,
@@ -9,7 +17,8 @@ import {
 } from '../utils/sound';
 
 const STORAGE_KEY = 'truco_contador_state_v1';
-const MAX_HISTORY = 40;
+const MAX_UNDO_HISTORY = 40;
+const MAX_MATCH_HISTORY = 50;
 
 const DEFAULT_STATE: PersistedState = {
   v: 1,
@@ -21,7 +30,9 @@ const DEFAULT_STATE: PersistedState = {
   soundEnabled: true,
   hapticsEnabled: true,
   wakeLockEnabled: true,
+  picaPicaEnabled: false,
   hasInteracted: false,
+  matchHistory: [],
 };
 
 interface FullGameState {
@@ -33,6 +44,57 @@ interface FullGameState {
 function clampScore(value: number, max: MaxPoints): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(max, Math.round(value)));
+}
+
+function sanitizeName(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.trim().slice(0, 18);
+  return cleaned || fallback;
+}
+
+function sanitizeMatchHistory(raw: unknown): MatchRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: MatchRecord[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<MatchRecord>;
+    const maxPoints: MaxPoints = rec.maxPoints === 15 ? 15 : 30;
+    const winner: TeamId | null =
+      rec.winner === 'nosotros' || rec.winner === 'ellos' ? rec.winner : null;
+    if (!winner) continue;
+
+    const playedAt =
+      typeof rec.playedAt === 'string' && !Number.isNaN(Date.parse(rec.playedAt))
+        ? rec.playedAt
+        : new Date().toISOString();
+
+    valid.push({
+      id: typeof rec.id === 'string' && rec.id ? rec.id : `${playedAt}-${valid.length}`,
+      playedAt,
+      maxPoints,
+      winner,
+      names: {
+        nosotros: sanitizeName(rec.names?.nosotros, 'Nosotros'),
+        ellos: sanitizeName(rec.names?.ellos, 'Ellos'),
+      },
+      scores: {
+        nosotros: clampScore(rec.scores?.nosotros ?? 0, maxPoints),
+        ellos: clampScore(rec.scores?.ellos ?? 0, maxPoints),
+      },
+    });
+
+    if (valid.length >= MAX_MATCH_HISTORY) break;
+  }
+
+  return valid;
+}
+
+function createMatchId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `m-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function loadInitialFullState(): FullGameState {
@@ -55,8 +117,8 @@ function loadInitialFullState(): FullGameState {
             ellos: clampScore(parsed.scores?.ellos ?? 0, maxPoints),
           },
           names: {
-            nosotros: (parsed.names?.nosotros || 'Nosotros').trim().slice(0, 18) || 'Nosotros',
-            ellos: (parsed.names?.ellos || 'Ellos').trim().slice(0, 18) || 'Ellos',
+            nosotros: sanitizeName(parsed.names?.nosotros, 'Nosotros'),
+            ellos: sanitizeName(parsed.names?.ellos, 'Ellos'),
           },
           wins: {
             nosotros: Math.max(0, Math.floor(parsed.wins?.nosotros ?? 0)),
@@ -66,7 +128,10 @@ function loadInitialFullState(): FullGameState {
           hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
           wakeLockEnabled:
             typeof parsed.wakeLockEnabled === 'boolean' ? parsed.wakeLockEnabled : true,
+          picaPicaEnabled:
+            typeof parsed.picaPicaEnabled === 'boolean' ? parsed.picaPicaEnabled : false,
           hasInteracted: Boolean(parsed.hasInteracted),
+          matchHistory: sanitizeMatchHistory(parsed.matchHistory),
         };
       }
     }
@@ -97,27 +162,32 @@ export function useGameState() {
     }
   }, [full.persisted]);
 
-  const adjustScore = useCallback((team: TeamId, delta: 1 | -1) => {
+  const adjustScore = useCallback((team: TeamId, delta: ScoreDelta) => {
     const snap = fullRef.current.persisted;
     const current = snap.scores[team];
     const next = clampScore(current + delta, snap.maxPoints);
     if (next === current) return;
 
+    const crossedIntoBuenas = delta > 0 && snap.maxPoints === 30 && current <= 15 && next > 15;
+    const reachedVictory = next >= snap.maxPoints;
+
     // Trigger audio & haptic feedback once inside the event handler (StrictMode-safe)
     if (snap.hapticsEnabled) {
-      if (next === snap.maxPoints) {
+      if (reachedVictory) {
         triggerHaptic([28, 45, 38]);
-      } else if (delta > 0 && snap.maxPoints === 30 && current === 15 && next === 16) {
+      } else if (crossedIntoBuenas) {
         triggerHaptic([16, 35, 22]);
+      } else if (delta > 1) {
+        triggerHaptic([14, 24, 14]);
       } else {
         triggerHaptic(delta > 0 ? 14 : 10);
       }
     }
 
     if (snap.soundEnabled) {
-      if (next === snap.maxPoints) {
+      if (reachedVictory) {
         playWinSound();
-      } else if (delta > 0 && snap.maxPoints === 30 && current === 15 && next === 16) {
+      } else if (crossedIntoBuenas) {
         playBuenasMilestoneSound();
       } else if (delta > 0) {
         playAddSound();
@@ -148,7 +218,7 @@ export function useGameState() {
             [team]: nextScore,
           },
         },
-        history: [...prev.history.slice(-(MAX_HISTORY - 1)), entry],
+        history: [...prev.history.slice(-(MAX_UNDO_HISTORY - 1)), entry],
         pendingWinner: nextWinner,
       };
     });
@@ -210,20 +280,37 @@ export function useGameState() {
   }, []);
 
   const startRematch = useCallback((recordWinner: TeamId | null) => {
-    setFull((prev) => ({
-      persisted: {
-        ...prev.persisted,
-        scores: { nosotros: 0, ellos: 0 },
-        wins: recordWinner
-          ? {
-              ...prev.persisted.wins,
-              [recordWinner]: prev.persisted.wins[recordWinner] + 1,
-            }
-          : prev.persisted.wins,
-      },
-      history: [],
-      pendingWinner: null,
-    }));
+    setFull((prev) => {
+      const nextHistory = recordWinner
+        ? [
+            {
+              id: createMatchId(),
+              playedAt: new Date().toISOString(),
+              names: { ...prev.persisted.names },
+              scores: { ...prev.persisted.scores },
+              winner: recordWinner,
+              maxPoints: prev.persisted.maxPoints,
+            },
+            ...prev.persisted.matchHistory,
+          ].slice(0, MAX_MATCH_HISTORY)
+        : prev.persisted.matchHistory;
+
+      return {
+        persisted: {
+          ...prev.persisted,
+          scores: { nosotros: 0, ellos: 0 },
+          wins: recordWinner
+            ? {
+                ...prev.persisted.wins,
+                [recordWinner]: prev.persisted.wins[recordWinner] + 1,
+              }
+            : prev.persisted.wins,
+          matchHistory: nextHistory,
+        },
+        history: [],
+        pendingWinner: null,
+      };
+    });
   }, []);
 
   const resetAll = useCallback((includeWins: boolean) => {
@@ -238,16 +325,26 @@ export function useGameState() {
     }));
   }, []);
 
+  const clearMatchHistory = useCallback(() => {
+    setFull((prev) => ({
+      ...prev,
+      persisted: {
+        ...prev.persisted,
+        matchHistory: [],
+      },
+    }));
+  }, []);
+
   const renameTeam = useCallback((team: TeamId, rawName: string) => {
-    const cleaned = rawName.trim().slice(0, 18);
     const fallback = team === 'nosotros' ? 'Nosotros' : 'Ellos';
+    const cleaned = sanitizeName(rawName, fallback);
     setFull((prev) => ({
       ...prev,
       persisted: {
         ...prev.persisted,
         names: {
           ...prev.persisted.names,
-          [team]: cleaned || fallback,
+          [team]: cleaned,
         },
       },
     }));
@@ -282,6 +379,13 @@ export function useGameState() {
     }));
   }, []);
 
+  const togglePicaPica = useCallback(() => {
+    setFull((prev) => ({
+      ...prev,
+      persisted: { ...prev.persisted, picaPicaEnabled: !prev.persisted.picaPicaEnabled },
+    }));
+  }, []);
+
   return {
     state: full.persisted,
     history: full.history,
@@ -291,10 +395,12 @@ export function useGameState() {
     setMaxPoints,
     startRematch,
     resetAll,
+    clearMatchHistory,
     renameTeam,
     setTheme,
     toggleSound,
     toggleHaptics,
     toggleWakeLock,
+    togglePicaPica,
   };
 }

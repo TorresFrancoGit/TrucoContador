@@ -1,4 +1,4 @@
-const CACHE_NAME = 'truco-contador-v1';
+const CACHE_NAME = 'truco-contador-v2';
 const APP_SHELL = [
   '/',
   '/index.html',

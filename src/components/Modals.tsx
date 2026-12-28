@@ -1,5 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
-import { getPhaseInfo, type MaxPoints, type TableTheme, type TeamId } from '../types';
+import {
+  getPhaseInfo,
+  type MatchRecord,
+  type MaxPoints,
+  type TableTheme,
+  type TeamId,
+} from '../types';
+import { shareMatchCard } from '../utils/shareCard';
+
+function useEscapeToClose(onClose: () => void) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+}
+
+function formatMatchDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('es-AR', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return '';
+  }
+}
 
 interface WinnerModalProps {
   winner: TeamId;
@@ -7,8 +40,10 @@ interface WinnerModalProps {
   scores: Record<TeamId, number>;
   wins: Record<TeamId, number>;
   maxPoints: MaxPoints;
+  theme: TableTheme;
+  undoPoints: number;
   onRematch: () => void;
-  onUndoWinningPoint: () => void;
+  onUndoWinningMove: () => void;
 }
 
 export function WinnerModal({
@@ -17,11 +52,56 @@ export function WinnerModal({
   scores,
   wins,
   maxPoints,
+  theme,
+  undoPoints,
   onRematch,
-  onUndoWinningPoint,
+  onUndoWinningMove,
 }: WinnerModalProps) {
   const loser: TeamId = winner === 'nosotros' ? 'ellos' : 'nosotros';
   const loserPhase = getPhaseInfo(scores[loser], maxPoints);
+  const displayedChicos: Record<TeamId, number> = {
+    nosotros: wins.nosotros + (winner === 'nosotros' ? 1 : 0),
+    ellos: wins.ellos + (winner === 'ellos' ? 1 : 0),
+  };
+
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const noteTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
+    };
+  }, []);
+
+  const handleShare = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
+    setShareNote(null);
+
+    try {
+      const result = await shareMatchCard({
+        theme,
+        winner,
+        names,
+        scores,
+        chicos: displayedChicos,
+        maxPoints,
+      });
+
+      if (result === 'shared') {
+        setShareNote('¡Resultado compartido!');
+      } else if (result === 'downloaded') {
+        setShareNote('¡Imagen descargada en PNG!');
+      }
+    } catch {
+      setShareNote('No se pudo generar la tarjeta.');
+    } finally {
+      setShareBusy(false);
+      if (noteTimerRef.current !== null) window.clearTimeout(noteTimerRef.current);
+      noteTimerRef.current = window.setTimeout(() => setShareNote(null), 2600);
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="winner-title">
@@ -39,11 +119,11 @@ export function WinnerModal({
 
         <div className="winner-chicos">
           <span>
-            {names.nosotros}: <strong>{wins.nosotros + (winner === 'nosotros' ? 1 : 0)}</strong>
+            {names.nosotros}: <strong>{displayedChicos.nosotros}</strong>
           </span>
           <span className="winner-chicos__sep">•</span>
           <span>
-            {names.ellos}: <strong>{wins.ellos + (winner === 'ellos' ? 1 : 0)}</strong>
+            {names.ellos}: <strong>{displayedChicos.ellos}</strong>
           </span>
         </div>
 
@@ -51,8 +131,43 @@ export function WinnerModal({
           <button type="button" className="btn-primary" onClick={onRematch}>
             Nueva partida (Revancha)
           </button>
-          <button type="button" className="btn-secondary" onClick={onUndoWinningPoint}>
-            Corregir último punto (−1)
+
+          <button
+            type="button"
+            className="btn-share"
+            disabled={shareBusy}
+            onClick={() => void handleShare()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+            <span>{shareBusy ? 'Generando tarjeta…' : 'Compartir resultado'}</span>
+          </button>
+
+          {shareNote ? (
+            <p className="share-feedback-note" role="status">
+              {shareNote}
+            </p>
+          ) : null}
+
+          <button type="button" className="btn-secondary" onClick={onUndoWinningMove}>
+            {undoPoints > 1
+              ? `Corregir última jugada (−${undoPoints})`
+              : 'Corregir último punto (−1)'}
           </button>
         </div>
       </div>
@@ -65,19 +180,6 @@ interface ResetModalProps {
   onResetMatch: () => void;
   onResetAll: () => void;
   onClose: () => void;
-}
-
-function useEscapeToClose(onClose: () => void) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 }
 
 export function ResetModal({ hasWins, onResetMatch, onResetAll, onClose }: ResetModalProps) {
@@ -177,11 +279,152 @@ export function RenameModal({ team, currentName, onSave, onClose }: RenameModalP
   );
 }
 
+interface HistoryModalProps {
+  matchHistory: MatchRecord[];
+  currentNames: Record<TeamId, string>;
+  onClearHistory: () => void;
+  onClose: () => void;
+}
+
+export function HistoryModal({
+  matchHistory,
+  currentNames,
+  onClearHistory,
+  onClose,
+}: HistoryModalProps) {
+  useEscapeToClose(onClose);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  let nosotrosWins = 0;
+  let ellosWins = 0;
+  for (const m of matchHistory) {
+    if (m.winner === 'nosotros') nosotrosWins += 1;
+    else ellosWins += 1;
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="history-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-card modal-card--history">
+        <div className="modal-header-row">
+          <h2 id="history-title" className="modal-title">
+            Historial y Estadísticas
+          </h2>
+          <button type="button" className="close-x" onClick={onClose} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+
+        {/* Accumulated stats summary */}
+        <div className="history-stats">
+          <div className="stat-box">
+            <span className="stat-box__val">{matchHistory.length}</span>
+            <span className="stat-box__lbl">Partidas</span>
+          </div>
+          <div className="stat-box">
+            <span className="stat-box__val stat-box__val--gold">{nosotrosWins}</span>
+            <span className="stat-box__lbl">{currentNames.nosotros}</span>
+          </div>
+          <div className="stat-box">
+            <span className="stat-box__val stat-box__val--gold">{ellosWins}</span>
+            <span className="stat-box__lbl">{currentNames.ellos}</span>
+          </div>
+        </div>
+
+        {matchHistory.length === 0 ? (
+          <div className="history-empty">
+            <p>Todavía no hay partidas registradas.</p>
+            <small>Al confirmar una revancha, el resultado se guarda automáticamente acá.</small>
+          </div>
+        ) : (
+          <div className="history-list" role="list">
+            {matchHistory.map((item) => {
+              const nosotrosWon = item.winner === 'nosotros';
+              return (
+                <article key={item.id} className="history-item" role="listitem">
+                  <div className="history-item__meta">
+                    <span className="history-item__date">{formatMatchDate(item.playedAt)}</span>
+                    <span className="history-item__mode">a {item.maxPoints}</span>
+                  </div>
+                  <div className="history-item__scoreline">
+                    <span className={`history-team ${nosotrosWon ? 'is-winner' : ''}`}>
+                      {nosotrosWon ? '★ ' : ''}
+                      {item.names.nosotros}
+                    </span>
+                    <span className="history-score">
+                      <strong className={nosotrosWon ? 'is-winner' : ''}>
+                        {item.scores.nosotros}
+                      </strong>
+                      <span className="history-score__dash">–</span>
+                      <strong className={!nosotrosWon ? 'is-winner' : ''}>
+                        {item.scores.ellos}
+                      </strong>
+                    </span>
+                    <span className={`history-team history-team--right ${!nosotrosWon ? 'is-winner' : ''}`}>
+                      {item.names.ellos}
+                      {!nosotrosWon ? ' ★' : ''}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {matchHistory.length > 0 ? (
+          confirmClear ? (
+            <div className="history-confirm-box">
+              <p className="history-confirm-text">¿Borrar todo el historial guardado?</p>
+              <div className="modal-actions modal-actions--row">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() => {
+                    onClearHistory();
+                    setConfirmClear(false);
+                  }}
+                >
+                  Sí, borrar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => setConfirmClear(true)}
+            >
+              Limpiar historial
+            </button>
+          )
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 interface SettingsModalProps {
   theme: TableTheme;
+  maxPoints: MaxPoints;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   wakeLockEnabled: boolean;
+  picaPicaEnabled: boolean;
+  historyCount: number;
   wakeLockSupported: boolean;
   wakeLockActive: boolean;
   canInstall: boolean;
@@ -191,6 +434,8 @@ interface SettingsModalProps {
   onToggleSound: () => void;
   onToggleHaptics: () => void;
   onToggleWakeLock: () => void;
+  onTogglePicaPica: () => void;
+  onOpenHistory: () => void;
   onInstall: () => void;
   onClose: () => void;
 }
@@ -203,9 +448,12 @@ const THEMES: { id: TableTheme; label: string; swatch: string }[] = [
 
 export function SettingsModal({
   theme,
+  maxPoints,
   soundEnabled,
   hapticsEnabled,
   wakeLockEnabled,
+  picaPicaEnabled,
+  historyCount,
   wakeLockSupported,
   wakeLockActive,
   canInstall,
@@ -215,6 +463,8 @@ export function SettingsModal({
   onToggleSound,
   onToggleHaptics,
   onToggleWakeLock,
+  onTogglePicaPica,
+  onOpenHistory,
   onInstall,
   onClose,
 }: SettingsModalProps) {
@@ -257,6 +507,20 @@ export function SettingsModal({
         </div>
 
         <div className="settings-section settings-list">
+          <button type="button" className="toggle-row" onClick={onTogglePicaPica}>
+            <span className="toggle-row__stack">
+              <span>Modo Pica-Pica (6 jugadores)</span>
+              <small className="toggle-row__sub">
+                {maxPoints === 30
+                  ? 'Aviso en mesa entre 5 y 25 puntos'
+                  : 'Activo solo en partidas a 30 puntos'}
+              </small>
+            </span>
+            <span className={`switch-pill ${picaPicaEnabled ? 'is-on' : ''}`}>
+              {picaPicaEnabled ? 'Sí' : 'No'}
+            </span>
+          </button>
+
           <button type="button" className="toggle-row" onClick={onToggleSound}>
             <span>Sonido de fósforos</span>
             <span className={`switch-pill ${soundEnabled ? 'is-on' : ''}`}>
@@ -282,23 +546,38 @@ export function SettingsModal({
               </span>
             </button>
           ) : null}
+
+          <button
+            type="button"
+            className="toggle-row"
+            onClick={() => {
+              onClose();
+              onOpenHistory();
+            }}
+          >
+            <span>Historial y estadísticas</span>
+            <span className="switch-pill">
+              {historyCount === 1 ? '1 partida' : `${historyCount} partidas`}
+            </span>
+          </button>
         </div>
 
         <div className="settings-section guide-box">
           <span className="settings-label">Cómo anotar</span>
           <ul>
             <li>
-              <strong>Tocá el paño</strong> de un equipo para sumar <strong>+1</strong>.
+              <strong>Tocá el paño</strong> para sumar <strong>+1</strong> o{' '}
+              <strong>deslizá ↑ / ↓</strong> para <strong>+1 / −1</strong>.
             </li>
             <li>
-              <strong>Deslizá arriba (↑)</strong> para <strong>+1</strong> o{' '}
-              <strong>abajo (↓)</strong> para <strong>−1</strong>.
+              Usá los accesos rápidos <strong>+2 / +3</strong> (truco, envido, flor) o los botones
+              fijos <strong>− / +</strong>.
             </li>
             <li>
-              Usá los <strong>botones fijos − y +</strong> abajo en cualquier momento.
+              <strong>Deshacer (↩)</strong> revierte la última jugada completa en un toque.
             </li>
             <li>
-              Tocá <strong>Nosotros / Ellos</strong> para cambiar el nombre del equipo.
+              Tocá <strong>Nosotros / Ellos</strong> para renombrar el equipo.
             </li>
           </ul>
         </div>
@@ -342,7 +621,8 @@ export function ModeChangeModal({ onConfirm, onClose }: ModeChangeModalProps) {
           ¿Cambiar a partida a 15?
         </h2>
         <p className="modal-desc">
-          El puntaje actual ya llegó o superó los 15 tantos. Cambiar a 15 reiniciará la partida a 0 - 0.
+          El puntaje actual ya llegó o superó los 15 tantos. Cambiar a 15 reiniciará la partida a 0
+          - 0.
         </p>
         <div className="modal-actions">
           <button type="button" className="btn-primary" onClick={onConfirm}>
