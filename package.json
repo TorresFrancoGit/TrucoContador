@@ -2,6 +2,7 @@
   "name": "truco-contador",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "type": "module",
   "description": "Anotador PWA para Truco Argentino (15 malas y 15 buenas) con interacción táctil y botones estáticos.",
   "scripts": {

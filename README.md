@@ -19,3 +19,8 @@ npm install
 npm run dev
 npm run build
 ```
+
+## Licencia
+
+Distribuido bajo la licencia [MIT](./LICENSE).
+
